@@ -1,4 +1,4 @@
-# Copy of docs/ios-testflight-dinos.yml — keep both identical.
+# docs/ios-testflight.yml and .github/workflows/ios-testflight.yml must stay identical.
 # PENTO DINOS — iOS TestFlight build
 #
 # Archives the Capacitor app, signs it, and (when asked) uploads the IPA to
