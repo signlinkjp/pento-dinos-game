@@ -1,0 +1,9 @@
+node_modules/
+www/
+__pycache__/
+*.pyc
+.DS_Store
+tools/shots/
+npm-debug.log*
+tools/photos/preview/
+tools/photos/candidates/

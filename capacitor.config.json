@@ -1,0 +1,9 @@
+{
+  "appId": "jp.signlink.PentoDinos",
+  "appName": "PENTO DINOS",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f4efe4"
+  }
+}

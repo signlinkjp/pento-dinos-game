@@ -1,0 +1,32 @@
+{
+  "name": "pento-dinos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PENTO DINOS — 恐竜図鑑ペントミノパズル（Capacitor 8 / iOS / v1.0.0）",
+  "license": "UNLICENSED",
+  "scripts": {
+    "www": "node tools/make-www.mjs",
+    "test": "node test.cjs",
+    "ios:sync": "node tools/make-www.mjs && npx cap sync ios",
+    "ios:add": "npx cap add ios",
+    "ios:open": "npx cap open ios",
+    "bundle": "python3 build.py",
+    "serve": "python3 -m http.server 8080",
+    "test:web": "LD_LIBRARY_PATH=/workspace/.runtime/libs python3 tools/test_web.py",
+    "art": "python3 tools/dinos_art.py --all --cards",
+    "park": "python3 tools/make-park.py",
+    "data": "python3 tools/make-data.py",
+    "shots": "python3 tools/shots.py"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
