@@ -420,3 +420,14 @@ body.reduce-motion .p3-card{animation:none}
 .park-title span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .park-zoom{gap:6px}
 .park-zoom button{width:36px;height:36px;font-size:15px;padding:0;display:grid;place-items:center}
+
+/* Park gestures belong to the camera, never the document. The HUD and
+   canvas share the same touch policy; normal pages keep vertical scrolling,
+   and puzzle board/tray keep their own overflow and touch handling. */
+html,body{width:100%;max-width:100%;overflow-x:clip}
+html.park-active,html.park-active body{overflow:hidden;overscroll-behavior:none}
+.park,.park *{touch-action:none}
+.park{width:100%;max-width:100%;height:100%;max-height:100%;contain:layout paint}
+.park-top,.park-bottom{min-width:0;max-width:100%}
+.park-chips{min-width:0}
+.nav button{min-width:0;overflow-wrap:anywhere}

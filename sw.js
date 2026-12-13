@@ -2,7 +2,7 @@
  * Core files are precached on install; every other asset (the 150 photos, the
  * cut-outs, the fonts) is cached the first time it is used, so a second launch
  * works without a network. */
-const CACHE = 'pento-dinos-v110';
+const CACHE = 'pento-dinos-v111-park-viewport';
 const CORE = [
   './', './index.html', './style.css', './config.js', './data.js', './engine.js',
   './pure.js', './locales.js', './progression.js', './photo-credits.js', './park3d.js',

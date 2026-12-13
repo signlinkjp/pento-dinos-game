@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import Capacitor
 import Foundation
 import StoreKit
@@ -88,6 +89,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 final class VehiclesBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(StoreKitPlugin())
+        // This game implements its own park/board/photo zoom. Disable the
+        // WKWebView scroll-view pinch recognizer, not the game's touch events.
+        webView?.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView?.pageZoom = 1.0
     }
 }
 

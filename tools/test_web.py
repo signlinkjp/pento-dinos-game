@@ -252,6 +252,49 @@ def main():
             page.touchscreen.tap(*js("""(()=>{const r=document.querySelector('.p3-card-close').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];})()"""))
             wait(300)
 
+        # Real multi-touch via Chromium CDP: pinch the HUD as well as the scene.
+        # A synthetic PointerEvent alone cannot exercise browser page zoom.
+        cdp = page.context.new_cdp_session(page)
+        def pinch_at(x, y):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [
+                {'x': x-18, 'y': y, 'id': 1}, {'x': x+18, 'y': y, 'id': 2}]})
+            for spread in (26, 40, 60, 80):
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [
+                    {'x': x-spread, 'y': y, 'id': 1}, {'x': x+spread, 'y': y, 'id': 2}]})
+                wait(40)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            wait(350)
+
+        def normal_viewport():
+            return js("""(() => {
+              const v = window.visualViewport, root = document.documentElement;
+              return Math.abs(v.scale - 1) < .02 && Math.abs(v.offsetLeft) < 2 &&
+                Math.abs(window.scrollX) < 2 && root.scrollWidth <= root.clientWidth + 1;
+            })()""")
+
+        pinch_at(195, 300)
+        check('canvas pinch never scales the document', normal_viewport())
+        pinch_at(195, 75)
+        check('HUD pinch never scales the document', normal_viewport())
+        check('park gesturechange cancelled', js("""(() => {
+          const e = new Event('gesturechange', {bubbles:true,cancelable:true});
+          document.querySelector('.park-zoom button').dispatchEvent(e);
+          return e.defaultPrevented;
+        })()"""))
+        page.locator('.park-back').tap()
+        wait(300)
+        check('park back restores viewport and removes renderer', normal_viewport() and
+              js("!window.__park3d && !document.documentElement.classList.contains('park-active')"))
+        for screen in ('home', 'book', 'collection'):
+            js("go(" + repr(screen) + ")")
+            wait(150)
+            check('full viewport after park: ' + screen, normal_viewport() and
+                  js("""[...document.querySelectorAll('.nav button')].every(b => {
+                    const r=b.getBoundingClientRect();
+                    return r.left >= -1 && r.right <= innerWidth + 1;
+                  })"""))
+        cdp.detach()
+
         # ---------------------------------------------------------- settings + language
         js("go('settings')")
         wait(300)

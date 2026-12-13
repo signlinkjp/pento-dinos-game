@@ -1021,6 +1021,7 @@
 
     el.addEventListener('pointerdown', function (e) {
       try { el.setPointerCapture && el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or lost pointer */ }
+      if (pointers[e.pointerId] || pCount >= 2) return;
       flying = false;
       userMoved = true;
       setPointer(e);
@@ -1059,6 +1060,7 @@
           pinchState.cx = cx; pinchState.cy = cy;
         }
         pinchState.d = d;
+        pinchState.dist = want.dist; // keep distance and finger-spacing baselines in sync
         dragState = null;
         return;
       }
@@ -1073,8 +1075,10 @@
     function endPointer(e) {
       var wasDrag = dragState;
       var p = pointers[e.pointerId];
+      if (!p) return;
       dropPointer(e);
       if (pCount < 2) pinchState = null;
+      if (e.type !== 'pointerup') { dragState = null; lastTap = 0; clearTimeout(tapTimer); return; }
       if (pCount === 0 && wasDrag) {
         var now = performance.now();
         if (wasDrag.moved < 9 && now - wasDrag.t < 520) {
@@ -1099,6 +1103,7 @@
     }
     el.addEventListener('pointerup', endPointer);
     el.addEventListener('pointercancel', endPointer);
+    el.addEventListener('lostpointercapture', endPointer);
     el.addEventListener('wheel', function (e) {
       e.preventDefault();
       zoomBy(e.deltaY < 0 ? 0.9 : 1.1);

@@ -95,6 +95,16 @@ go('detail');
 }
 /* ===== ダイナソーパーク — 7つの環境をひとつの絵地図に。ドラッグ・ピンチ・タップ ===== */
 let parkApi=null;
+// Safari's non-standard gesture events can originate on the park HUD, not
+// only on the canvas. Never let them zoom the document while the park is open.
+function preventParkPageZoom(e){if(page==='town'&&e.cancelable)e.preventDefault();}
+for(const type of ['gesturestart','gesturechange','gestureend']){
+  document.addEventListener(type,preventParkPageZoom,{capture:true,passive:false});
+}
+function resetPagePosition(){
+  window.scrollTo(0,0);
+  if(document.scrollingElement)document.scrollingElement.scrollLeft=0;
+}
 function parkZoneList(){return window.DinoPark?DinoPark.zones():[];}
 function renderPark(){
   const owned=DINOS.filter(collected);
@@ -214,6 +224,7 @@ window.addEventListener('pointerup',e=>endDrag(e));
 function render(){if(window.DinoPark)DinoPark.unmount();
 parkApi=null;
 document.documentElement.lang=(typeof LANGUAGE_TAGS!=='undefined'&&LANGUAGE_TAGS[LANGUAGE_KEYS.indexOf(save.lang)])||save.lang;
+document.documentElement.classList.toggle('park-active',page==='town');
 document.body.className=(save.size==='normal'?'':save.size)+(page==='game'?' playing':'')+(save.reduceMotion?' reduce-motion':'')+(page==='town'?' park-mode':'');
 $('#back').disabled=page==='home';
 $('#back').style.visibility=page==='home'?'hidden':'';
@@ -257,7 +268,7 @@ else if(page==='win'){let v=game.s.v;
 if(v.pure){main.innerHTML=`<section class="panel hero detail"><h1>🎉 ${tr('完成！','Completed!')}</h1>${puzzleArt(v)}<h2>${name(v)}</h2><p>${tr('12種類を各1個ずつ使用した60マスの盤面です。','A 60-cell board using each of the 12 pieces once.')}</p>${button(tr('純ペントミノ一覧','Pure pentomino list'),"go('pure')")} ${button(tr('次の問題','Next puzzle'),PURE_STAGES.indexOf(v)<14?`start('${PURE_STAGES[PURE_STAGES.indexOf(v)+1].id}',0)`:`go('pure')`,'primary')}</section>`;
 }else main.innerHTML=`<section class="panel hero detail"><h1>🎉 ${tr('完成！','Completed!')}</h1>${collected(v)?cut(v):puzzleArt(v,game.s.l)}<h2>${name(v)} · ${levels[game.s.l]}</h2>${game.newCard?`<p class="reward">🎉 ${tr('図鑑カード ゲット！コレクションに追加しました。','Dinosaur card unlocked! Added to your collection.')}</p>${button(tr('コレクションを見る','View collection'),"go('collection')")}`:!collected(v)?`<p>${tr('HARDをクリアすると図鑑カードを獲得できます。','Complete HARD to unlock the dinosaur card.')}</p>`:''}<p>${tr(v.descJa,v.descEn)}</p>${button(tr('図鑑で見る','View in book'),`detail('${v.id}')`)} ${button(tr('次の難易度','Next difficulty'),game.s.l<levels.length-1?`start('${v.id}',${game.s.l+1})`:`go('play')`,'primary')}</section>`;
 }
-if(page!=='home'&&page!=='game')main.insertAdjacentHTML('beforeend',button(tr('← 戻る','← Back'),'back()'));
+if(page!=='home'&&page!=='game'&&page!=='town')main.insertAdjacentHTML('beforeend',button(tr('← 戻る','← Back'),'back()'));
 }
 function option(k,v){save[k]=v;
 if(k==='hints'){if(game){game.hint=null;game.hintRot=false;}}if(k==='lang'&&typeof LANGUAGE_TAGS!=='undefined')document.documentElement.lang=LANGUAGE_TAGS[LANGUAGE_KEYS.indexOf(save.lang)]||save.lang;
@@ -271,8 +282,8 @@ start(DINOS[day%DINOS.length].id,day%levels.length);
 }
 
 
-function go(p){if(p!==page){if(p==='home')trail=[];else{trail.push(page);if(trail.length>24)trail.shift();}page=p;}render();}
-function back(){page=trail.pop()||'home';render();}
+function go(p){const leavingOrEnteringPark=p!==page&&(p==='town'||page==='town');if(p!==page){if(p==='home')trail=[];else{trail.push(page);if(trail.length>24)trail.shift();}page=p;}render();if(leavingOrEnteringPark)resetPagePosition();}
+function back(){const previous=page;page=trail.pop()||'home';render();if(previous==='town'||page==='town')resetPagePosition();}
 function button(t,call,cls=''){return `<button class="${cls}" onclick="${call}">${t}</button>`;}
 /* A short, low call for each animal: bigger animals sound lower. */
 function animalSound(id){if(!save.sound)return;
