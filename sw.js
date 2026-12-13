@@ -1,11 +1,12 @@
 /* PENTO DINOS — offline cache.
- * Core files are precached on install; every other asset (cards, cut-outs,
- * the park map) is cached the first time it is used, so a second launch works
- * without a network. */
-const CACHE = 'pento-dinos-v100';
+ * Core files are precached on install; every other asset (the 150 photos, the
+ * cut-outs, the fonts) is cached the first time it is used, so a second launch
+ * works without a network. */
+const CACHE = 'pento-dinos-v110';
 const CORE = [
   './', './index.html', './style.css', './config.js', './data.js', './engine.js',
-  './pure.js', './locales.js', './progression.js', './park2d.js', './park-data.js', './app.js',
+  './pure.js', './locales.js', './progression.js', './photo-credits.js', './park3d.js',
+  './assets/vendor/three.min.js', './app.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png',
   './assets/park/dino-park.webp', './assets/audio/park-theme.mp3',
   './assets/fonts/mplus-rounded-500.woff2', './assets/fonts/mplus-rounded-800.woff2',

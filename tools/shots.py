@@ -89,25 +89,33 @@ def main():
         shot("detail")
         # collection
         pg.evaluate("go('collection')")
-        pg.wait_for_timeout(500)
+        pg.wait_for_timeout(600)
         shot("collection")
+        pg.evaluate("go('book'); ")
+        pg.wait_for_timeout(300)
+        pg.evaluate("go('photos')")
+        pg.wait_for_timeout(500)
+        shot("credits", full=False)
         # park (for the preview, the whole park is populated)
         pg.evaluate("""()=>{const s=JSON.parse(localStorage.getItem('pento-dinos-v1')||'{}');
             s.clears=s.clears||{};DINOS.forEach(v=>{s.clears[v.id+'-2']=true});
             localStorage.setItem('pento-dinos-v1',JSON.stringify(s));}""")
         pg.evaluate("Object.assign(save.clears, Object.fromEntries(DINOS.map(v=>[v.id+'-2',true])))")
         pg.evaluate("go('town')")
-        pg.wait_for_timeout(1500)
-        try:
-            pg.click(".park-chips button[data-zone='forest']", timeout=4000)
-        except Exception:
-            pass
-        pg.wait_for_timeout(900)
+        pg.wait_for_timeout(2600)
         shot("park", full=False)
-        # park: tap a dinosaur
+        for zone in ("forest", "volcano", "desert", "night"):
+            try:
+                r = pg.evaluate("(z)=>{const b=document.querySelector(`.park-chips button[data-zone='${z}']`).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];}", zone)
+                pg.touchscreen.tap(r[0], r[1])
+                pg.wait_for_timeout(1600)
+                shot("park-" + zone, full=False)
+            except Exception as exc:
+                errors.append(("park-zone", str(exc)[:120]))
+        # park: open one dinosaur's card through the 3D controller
         try:
-            pg.click(".park-bird", timeout=3000)
-            pg.wait_for_timeout(700)
+            pg.evaluate("window.__park3d && window.__park3d.selectById('trex')")
+            pg.wait_for_timeout(800)
             shot("park-card", full=False)
         except Exception as exc:
             errors.append(("park-tap", str(exc)[:160]))
@@ -124,7 +132,9 @@ def main():
         shot("win", full=False)
 
         state = pg.evaluate("""()=>({boards:DINOS.length*3+PURE_STAGES.length,
-            species:DINOS.length, park:document.querySelectorAll('.park-bird').length,
+            species:DINOS.length,
+            park:(window.__park3d?__park3d.birds.filter(x=>x.visible).length:0),
+            parkCanvas:document.querySelectorAll('.park3d-canvas').length,
             cards:document.querySelectorAll('.tile').length,
             bodyClass:document.body.className})""")
         b.close()

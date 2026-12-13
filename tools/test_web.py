@@ -137,25 +137,43 @@ def main():
         check('win screen', '完成' in js("document.querySelector('main')?.textContent || ''"))
         check('HARD clear unlocks the card', js("collected(DINOS[0])") is True)
 
-        # ---------------------------------------------------------- book
+        # ---------------------------------------------------------- book (real photographs)
         js("go('book')")
-        wait(400)
+        wait(600)
         check('book grid', page.locator('.grid .tile').count() == 16)
-        check('book art loads', js("""(()=>{const i=document.querySelector('.tile img');
+        check('book shows photographs, not drawings', page.locator('.tile .dino-photo').count() == 16,
+              str(page.locator('.tile .dino-photo').count()))
+        check('book photo loads', js("""(()=>{const i=document.querySelector('.tile .dino-photo');
             return !!i && i.complete && i.naturalWidth > 100;})()"""))
         page.locator('.grid .tile').first.click()
-        wait(400)
+        wait(500)
         facts = js("[...document.querySelectorAll('.dino-facts strong')].map(e=>e.textContent)")
         check('detail stats', len(facts) >= 5, str(facts))
         check('detail has period', js("document.querySelector('main').textContent.includes('白亜紀')"))
+        check('detail photo', js("""(()=>{const i=document.querySelector('.detail .dino-photo');
+            return !!i && i.naturalWidth > 100;})()"""))
+        check('detail photo credit', js("(document.querySelector('.credit-line')?.textContent||'').includes('CC')"),
+              js("document.querySelector('.credit-line')?.textContent||''"))
         check('favourite button works', (page.locator('main button', has_text='お気に入り').first.click() or True))
         wait(250)
         check('favourite saved', js("Object.values(save.favorites).some(Boolean)"))
-
-        # ---------------------------------------------------------- collection
-        js("go('collection')")
+        js("go('book')")
+        wait(300)
+        page.get_by_role('button', name='写真クレジット').click()
         wait(400)
+        check('photo credits page lists 150', page.locator('.credit-list li').count() == 150,
+              str(page.locator('.credit-list li').count()))
+
+        # ---------------------------------------------------------- collection (2D cut-outs)
+        js("go('collection')")
+        wait(500)
         check('collection shows locked cards', page.locator('.collection-locked').count() > 0)
+        check('collection uses the 2D cut-outs', page.locator('.grid .dino-cut').count() == 16,
+              str(page.locator('.grid .dino-cut').count()))
+        check('locked cut-outs are dimmed', page.locator('.collection-locked .locked-cut').count() > 0)
+        check('a collected dinosaur shows its colour cut-out',
+              js("""(()=>{const i=document.querySelector('.tile:not(.collection-locked) .dino-cut');
+                  return !!i && i.naturalWidth > 40;})()"""))
 
         # ---------------------------------------------------------- pure pentomino
         js("go('pure')")
@@ -166,55 +184,81 @@ def main():
         check('pure board has 12 pieces', js('game.p.length') == 12)
         check('pure board is 60 cells', js('game.s.mask.size') == 60)
 
-        # ---------------------------------------------------------- park
+        # ---------------------------------------------------------- 3D park
         js("""()=>{ DINOS.slice(0,20).forEach(v=>save.clears[v.id+'-2']=true); persist(); }""")
         js("go('town')")
-        wait(1400)
-        check('park mounted', js("!!document.querySelector('.park-world')"))
-        check('park map image', js("document.querySelector('.park-map')?.naturalWidth") >= 2000,
-              str(js("document.querySelector('.park-map')?.naturalWidth")))
-        check('park sprites for cleared animals', page.locator('.park-bird').count() == 20,
-              str(page.locator('.park-bird').count()))
+        wait(3000)
+        check('3D park canvas', page.locator('.park3d-canvas').count() == 1)
+        check('3D park controller', js("!!window.__park3d"))
+        check('park sprites for cleared animals',
+              js("window.__park3d ? window.__park3d.birds.filter(b=>b.visible).length : 0") == 20,
+              str(js("window.__park3d ? window.__park3d.birds.filter(b=>b.visible).length : 0")))
         check('seven environment chips', page.locator('.park-chips button').count() == 7)
-        # real touch tap on a dinosaur that is not under the top bar
-        box = None
-        for i in range(page.locator('.park-bird').count()):
-            b = page.locator('.park-bird').nth(i).bounding_box()
-            if b and 100 < b['y'] < 760 and 5 < b['x'] < 370:
-                box = b
-                break
-        check('a dinosaur is on screen to tap', box is not None)
-        if box:
-            page.touchscreen.tap(box['x'] + box['width'] / 2, box['y'] + box['height'] * .6)
-            wait(500)
-        info = js("({n:document.querySelectorAll('.park-card').length, t:(document.querySelector('.park-card')?.textContent||'').trim(), talk:document.querySelectorAll('.park-bird.talk').length})")
-        check('tap opens a park card', info['n'] == 1, str(info))
-        check('park card names the animal', len(info['t']) > 6, (info['t'] or '')[:40])
-        check('the tapped animal speaks', info['talk'] >= 1, str(info['talk']))
-        if page.locator('.park-card-close').count():
-            page.locator('.park-card-close').click()
-            wait(200)
-        # pinch to zoom, then pan
-        before = js("document.querySelector('.park-world').style.transform")
-        page.locator('.park-view').dispatch_event('pointerdown', {'pointerId': 1, 'clientX': 150, 'clientY': 400, 'isPrimary': True})
-        page.locator('.park-view').dispatch_event('pointerdown', {'pointerId': 2, 'clientX': 250, 'clientY': 400})
-        page.locator('.park-view').dispatch_event('pointermove', {'pointerId': 2, 'clientX': 330, 'clientY': 400})
-        page.locator('.park-view').dispatch_event('pointerup', {'pointerId': 2})
-        page.locator('.park-view').dispatch_event('pointerup', {'pointerId': 1})
-        wait(250)
-        after = js("document.querySelector('.park-world').style.transform")
-        check('pinch changes the camera', before != after, f'{before} -> {after}')
-        page.locator('.park-chips button[data-zone="sea"]').click()
-        wait(800)
-        check('chip flies the camera', js("document.querySelector('.park-world').style.transform") != after)
-        # a zone with no animals still exists
         check('park zones from data', js('DinoPark.zones().length') == 7)
+        check('every chip is on screen', js("""(()=>[...document.querySelectorAll('.park-chips button')]
+            .every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1;}))()"""))
+        # drag to orbit
+        cam0 = js("({az:__park3d.camera.az,polar:__park3d.camera.polar,dist:__park3d.camera.dist})")
+        canvas = page.locator('.park3d-canvas')
+        box = canvas.bounding_box()
+        page.touchscreen.tap(box['x'] + 200, box['y'] + 300)
+        wait(150)
+        page.locator('.park3d-canvas').dispatch_event('pointerdown', {'pointerId': 11, 'clientX': box['x'] + 180, 'clientY': box['y'] + 360, 'isPrimary': True})
+        page.locator('.park3d-canvas').dispatch_event('pointermove', {'pointerId': 11, 'clientX': box['x'] + 250, 'clientY': box['y'] + 380})
+        page.locator('.park3d-canvas').dispatch_event('pointerup', {'pointerId': 11, 'clientX': box['x'] + 250, 'clientY': box['y'] + 380})
+        wait(500)
+        cam1 = js("({az:__park3d.camera.az,polar:__park3d.camera.polar})")
+        check('drag orbits the camera', abs(cam1['az'] - cam0['az']) > 0.02, f"{cam0['az']} -> {cam1['az']}")
+        # pinch to zoom
+        page.locator('.park3d-canvas').dispatch_event('pointerdown', {'pointerId': 21, 'clientX': box['x'] + 140, 'clientY': box['y'] + 400, 'isPrimary': True})
+        page.locator('.park3d-canvas').dispatch_event('pointerdown', {'pointerId': 22, 'clientX': box['x'] + 240, 'clientY': box['y'] + 400})
+        page.locator('.park3d-canvas').dispatch_event('pointermove', {'pointerId': 22, 'clientX': box['x'] + 340, 'clientY': box['y'] + 400})
+        page.locator('.park3d-canvas').dispatch_event('pointerup', {'pointerId': 22})
+        page.locator('.park3d-canvas').dispatch_event('pointerup', {'pointerId': 21})
+        wait(500)
+        cam2 = js("__park3d.camera.dist")
+        check('pinch zooms the camera', abs(cam2 - cam1.get('dist', cam0['dist'])) > 0.5 or abs(cam2 - cam0['dist']) > 0.5, f"{cam0['dist']} -> {cam2}")
+        # habitat chip flies the camera
+        chip = js("""(()=>{const b=document.querySelector(\".park-chips button[data-zone='sea']\");
+            const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];})()""")
+        page.touchscreen.tap(chip[0], chip[1])
+        wait(1500)
+        cam3 = js("({az:__park3d.camera.az,dist:__park3d.camera.dist})")
+        check('chip flies the camera', abs(cam3['az'] - cam2) > 0.001 or abs(cam3['dist'] - cam2) > 1, f"{cam2} -> {cam3}")
+        # tap a dinosaur: jump to the plain, then tap the first animal that is
+        # comfortably inside the screen (a real touch, not a controller call)
+        js("__park3d.jumpTo('plains')")
+        wait(1200)
+        spots = js("""(()=>{const out=[];for(const m of __park3d.birds){const s=__park3d.screenOf(m.userData.bird.id);
+            if(s&&s.visible&&s.y>230&&s.y<600&&s.x>50&&s.x<340) out.push({id:m.userData.bird.id,x:s.x,y:s.y});}
+            return out.slice(0,4);})()""")
+        check('a dinosaur is on screen to tap', len(spots) > 0, str(spots)[:80])
+        opened = False
+        for spot in (spots or [])[:3]:
+            page.touchscreen.tap(spot['x'], spot['y'] + 10)
+            wait(900)
+            if js("!!document.querySelector('.p3-card') && !document.querySelector('.p3-card').hidden"):
+                opened = True
+                break
+        for _ in range(12):
+            info = js("({n:document.querySelectorAll('.p3-card').length, open:!document.querySelector('.p3-card')?.hidden, t:(document.querySelector('.p3-card')?.textContent||'').trim(), photo:document.querySelector('.p3-card-photo')?.naturalWidth||0})")
+            if info['photo'] > 100 or not info['open']:
+                break
+            wait(200)
+        check('tap opens a park card', info['n'] == 1 and info['open'], str(info)[:120])
+        check('park card names the animal', len(info['t']) > 6, (info['t'] or '')[:40])
+        check('park card shows the photo', info['photo'] > 100, str(info['photo']))
+        if page.locator('.p3-card-close').count():
+            page.touchscreen.tap(*js("""(()=>{const r=document.querySelector('.p3-card-close').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];})()"""))
+            wait(300)
 
         # ---------------------------------------------------------- settings + language
         js("go('settings')")
         wait(300)
         check('settings version', '1.0.0' in js("document.querySelector('main')?.textContent || ''"))
         check('free plan line', '完全無料' in js("document.querySelector('main')?.textContent || ''"))
+        check('BGM volume setting', js("!!document.querySelector(\"select[onchange*='bgmVol']\")"))
+        check('BGM starts at the quiet step', js("save.bgmVol === 'low' && BGM_VOL.low <= 0.06"), js("save.bgmVol+' '+BGM_VOL.low"))
         js("option('lang','en')")
         wait(350)
         nav = js("[...document.querySelectorAll('.nav button')].map(b=>b.textContent)")

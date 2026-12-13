@@ -12,9 +12,13 @@ T-MAKS（Sign Link）の PENTO シリーズ新作。`PENTO BIRDS` / `PENTO VEHIC
 - 料金：**完全無料**。全465面・図鑑・パークを最初から遊べる。課金導線も価格表示もない
   （将来のPRO化は `config.js` の `plan` 1か所で切り替えられる形で残している）
 - 図鑑：**1ページ16種**のページ送り。環境フィルター、お気に入り、体長・体重・時代・食性・生息地のデータ付き。
-  ビジュアルはすべてこのアプリのために描いたオリジナル（陰影・鱗の質感・環境背景つき）
-- ダイナソーパーク：**2400×1400の絵地図**。7つの環境がひとつの島に並び、解放した恐竜がそれぞれの環境に住む。
-  1本指でスクロール、2本指でピンチズーム、タップで吹き出しとカード、環境チップでカメラが飛ぶ
+  写真は **Wikimedia Commons の実写**（骨格標本・化石・博物館展示）で、CC0／パブリックドメイン／CC BY、
+  代替のない11点のみCC BY-SA。撮影者・ライセンス・SHA-256は `IMAGE_LEDGER_PHOTOS.md` とアプリ内の
+  「写真クレジット」に記載
+- コレクション：**オリジナルの2Dカラー切り抜き**。HARDクリアで色がつき、未獲得はグレースケール
+- ダイナソーパーク：**Three.js の3Dの島**。海・水辺・森・草原・砂漠・火山（溶岩と煙）・夜の森の7環境に、
+  解放した恐竜が2D切り抜きのビルボードとして立つ。1本指で回転、2本指でパン／ピンチ、恐竜タップでカード、
+  環境チップでカメラが飛ぶ
 - 通信：なし。進行状況は端末内（localStorage キー `pento-dinos-v1`）に保存
 - 対象：iOS（Capacitor 8 / `jp.signlink.PentoDinos`）＋ Web（`www/`、GitHub Pages 直下）
 
@@ -30,12 +34,15 @@ T-MAKS（Sign Link）の PENTO シリーズ新作。`PENTO BIRDS` / `PENTO VEHIC
 | `pure.js` | 純ペントミノ15面（12種を各1個・60マス）の正解配置 |
 | `locales.js` | 12言語のUI文言カタログ（英語キー → 10言語） |
 | `progression.js` | 進行ルール（全盤面無料・カード／パークの解放条件） |
-| `park-data.js` | パークの環境7つと150種の立ち位置（`tools/make-park.py` が生成） |
-| `park2d.js` | 2Dパーク（絵地図のドラッグ・ピンチ・タップ・環境チップ） |
+| `park-data.js` | （旧2Dパークの座標データ。現在は未使用） |
+| `park2d.js` | （旧2Dパーク。現在は未使用） |
+| `park3d.js` | 3Dパーク（Three.js・島の地形・7環境・火山の溶岩と煙・恐竜のビルボード・カメラ操作） |
+| `photo-credits.js` | 150枚の写真の撮影者・ライセンス・出典・SHA-256（`tools/fetch_photos.py` が生成） |
 | `app.js` | 画面遷移・ドラッグ＆タップ配置・保存・図鑑・パーク・オープニング |
-| `assets/dinos/*.webp` | 図鑑カード150枚（640×480・環境背景つき） |
+| `assets/photos/*.webp` | 図鑑の実写写真150枚（640×480・4:3） |
+| `assets/dinos/*.webp` | オリジナルの図鑑カード150枚（現在は未使用・原画として保持） |
 | `assets/cutouts/*.webp` | パーク用の透過切り抜き150枚（同じ原画から生成） |
-| `assets/park/dino-park.webp` | パークの絵地図（2400×1400）とミニマップ |
+| `assets/vendor/three.min.js` | Three.js r149（3Dパーク用） |
 | `assets/fonts/` | 丸ゴシック M PLUS Rounded 1c のサブセット（SIL OFL） |
 | `assets/audio/park-theme.mp3` | パークのBGM（ループ・音量16%） |
 | `assets/icon/` | アイコン原画3案・採用案の1024とスプラッシュ |
@@ -43,7 +50,9 @@ T-MAKS（Sign Link）の PENTO シリーズ新作。`PENTO BIRDS` / `PENTO VEHIC
 | `tools/dinos_specs.py` | 家族ごとの描画テンプレート |
 | `tools/dinos_list.py` / `dinos_list2.py` | 150種の図鑑データと絵のレシピ（唯一の原データ） |
 | `tools/make-data.py` | 種データ → `data.js` |
-| `tools/make-park.py` | パークの絵地図・立ち位置 → `assets/park/*`＋`park-data.js` |
+| `tools/make-park.py` | （旧2Dパークの地図生成。現在は未使用） |
+| `tools/fetch_photos.py` | Wikimedia Commons から実写を取得 → WebP化 → `photo-credits.js`／台帳 |
+| `tools/photos_preview.py` | 候補写真のコンタクトシート（人の目で選ぶため） |
 | `tools/make-icons.py` | アイコン原画 → 1024 / 512 / 192 / 180 とスプラッシュ |
 | `tools/make-www.mjs` | リポジトリ直下 → `www/`（iOS が読む場所）を作る |
 | `tools/shots.py` | 390×844 の実画面スクリーンショット（レビュー用） |

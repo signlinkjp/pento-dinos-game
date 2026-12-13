@@ -1,12 +1,20 @@
 const $=s=>document.querySelector(s), main=$('main'), store=PENTO_CONFIG.storeKey;
-let save={lang:'ja',size:'normal',hints:true,sound:true,bgm:true,vibration:true,reduceMotion:false,clears:{},boards:{},favorites:{},last:null,lastIntro:null};
+let save={lang:'ja',size:'normal',hints:true,sound:true,bgm:true,bgmVol:'low',vibration:true,reduceMotion:false,clears:{},boards:{},favorites:{},last:null,lastIntro:null};
 try{let d=JSON.parse(localStorage.getItem(store));if(d&&typeof d==='object')save={...save,...d,clears:d.clears||{},boards:d.boards||{},favorites:d.favorites||{}};}catch{}if(typeof LANGUAGE_KEYS!=='undefined'&&!LANGUAGE_KEYS.includes(save.lang))save.lang='en';
 let page='home',trail=[],game=null,filter='all',listPage=0,zoom=1,expanded=false,drag=null,ctx,trayScroll={x:0,y:0};
 const tr=(a,b)=>save.lang==='ja'?a:((typeof LOCALES!=='undefined'&&LOCALES[save.lang]&&LOCALES[save.lang][b])||b), name=v=>tr(v.ja,v.en), levels=LEVELS, cats={'森':'Forest','草原':'Plains','水辺':'Waterside','砂漠':'Desert','火山':'Volcano','海':'Sea','夜':'Night'}, cat=c=>c==='純ペントミノ'?tr(c,'Pure pentomino'):tr(c,cats[c]||c);
 function persist(){try{localStorage.setItem(store,JSON.stringify(save));}catch{}}
 const cache=new Map();function stage(v,l){let id=v.id+'-'+l;if(!cache.has(id))cache.set(id,v.pure?makePureStage(v):makeStage(v,l));return cache.get(id);}
 function art(v){return `<img class="dino-art" src="${(window.DINO_ART&&window.DINO_ART[v.id])||'assets/dinos/'+v.id+'.webp'}" alt="${name(v)}" loading="lazy" draggable="false">`;}
-function creditLine(){return '';}
+/* The encyclopedia shows the real photograph; the collection, the opening and
+   the win screen keep the app's own 2D drawing, and the park stands those same
+   cut-outs up in 3D. */
+function photo(v){let c=credit(v);return `<img class="dino-photo" src="${(window.PHOTO_DATA&&window.PHOTO_DATA[v.id])||(c&&c.file)||'assets/photos/'+v.id+'.webp'}" alt="${name(v)}" loading="lazy" draggable="false">`;}
+function cut(v,cls=''){return `<img class="dino-cut ${cls}" src="${(window.CUTOUT_DATA&&window.CUTOUT_DATA[v.id])||'assets/cutouts/'+v.id+'.webp'}" alt="${name(v)}" loading="lazy" draggable="false">`;}
+function credit(v){return (window.PHOTO_CREDITS||{})[v.id]||null;}
+function creditLine(v){let c=credit(v);
+if(!c)return '';
+return `<p class="credit-line">${tr('写真','Photo')}：${c.author} · <a href="${c.source}" target="_blank" rel="noopener">${c.license}</a> · Wikimedia Commons</p>`;}
 // Use the exact generated puzzle mask, including connecting cells, for all puzzle previews.
 const HARD_INDEX=PENTO_CONFIG.cardUnlockLevel;
 
@@ -40,7 +48,7 @@ let overlay=document.createElement('div');
 overlay.className='photo-overlay';
 overlay.setAttribute('role','dialog');
 overlay.setAttribute('aria-label',name(v));
-overlay.innerHTML=`<button aria-label="${tr('閉じる','Close')}">×</button>${art(v)}<strong>${name(v)}</strong>`;
+overlay.innerHTML=`<button aria-label="${tr('閉じる','Close')}">×</button>${photo(v)}<strong>${name(v)}</strong>${credit(v)?`<small class="overlay-credit">${credit(v).author} · ${credit(v).license} · Wikimedia Commons</small>`:''}`;
 overlay.onclick=()=>overlay.remove();
 document.body.append(overlay);
 }
@@ -66,7 +74,7 @@ listPage=Math.min(listPage,Math.max(0,pages-1));
 let shown=list.slice(listPage*16,(listPage+1)*16);
 let heading=mode==='collection'?`<p class="collection-note"><strong>${collectedTotal()} / ${DINOS.length}</strong> ${tr('獲得済み · HARDクリアでカードを獲得','collected · Complete HARD to unlock a card')}</p>`:'';
 return heading+`<div class="grid">${shown.map(v=>{let locked=mode==='collection'&&!collected(v);
-let visual=mode==='play'?puzzleArt(v):locked?puzzleArt(v,HARD_INDEX,true):art(v);
+let visual=mode==='play'?puzzleArt(v):mode==='collection'?cut(v,locked?'locked-cut':''):photo(v);
 let content=`${visual}<strong>${name(v)}</strong><small>${locked?tr('🔒 HARDクリアで獲得','🔒 Complete HARD to unlock'):mode==='collection'?tr('✓ カード獲得済み','✓ Card collected'):cat(v.category)+' · '+count(v)+'/3'}</small>`;
 return locked?`<div class="tile collection-locked" aria-label="${name(v)} ${tr('未獲得','Locked')}">${content}</div>`:`<button class="tile" onclick="${mode==='play'?`choose('${v.id}')`:`detail('${v.id}')`}">${content}${mode!=='collection'?`<div class="progress"><span style="width:${count(v)/3*100}%"></span></div>`:''}</button>`;
 }).join('')}</div><div class="pagination"><button onclick="setListPage(${listPage-1})" ${listPage===0?'disabled':''}>‹ ${tr('前へ','Previous')}</button><span>${listPage+1} / ${pages}</span><button onclick="setListPage(${listPage+1})" ${listPage>=pages-1?'disabled':''}>${tr('次へ','Next')} ›</button></div>`;
@@ -97,7 +105,7 @@ function renderPark(){
   <div class="park-vignette" aria-hidden="true"></div>
   <div class="park-top">
     <button class="park-back" onclick="back()" aria-label="${tr('戻る','Back')}">←</button>
-    <div class="park-title"><strong>${tr('ダイナソーパーク','Dinosaur park')}</strong><span>${owned.length}/${DINOS.length} ${tr('種','species')} ・ ${tr('発見した環境','zones found')} ${new Set(owned.map(parkZone)).size}/7</span></div>
+    <div class="park-title"><strong>${tr('ダイナソーパーク','Dinosaur park')}</strong><span>${owned.length}/${DINOS.length} ${tr('種','species')} · ${new Set(owned.map(parkZone)).size}/7 ${tr('環境','zones')}</span></div>
     <div class="park-zoom"><button onclick="parkReset(event)" aria-label="${tr('全体を見る','See the whole map')}">⤢</button><button onclick="parkZoom(-1)" aria-label="${tr('縮小','Zoom out')}">−</button><button onclick="parkZoom(1)" aria-label="${tr('拡大','Zoom in')}">＋</button></div>
   </div>
   <div class="park-bottom">
@@ -113,7 +121,7 @@ function renderPark(){
   if(window.DinoPark&&host){
     try{parkApi=DinoPark.mount(host,{
       tr,
-      animals:owned.map(v=>({id:v.id,key:parkZone(v),name:name(v),job:parkJob(v),habitat:cat(v.category)+' · '+tr('体長','Length')+' '+v.length+'m'})),
+      animals:owned.map(v=>({id:v.id,key:parkZone(v),name:name(v),job:parkJob(v),bodyLength:v.length,habitat:cat(v.category)+' · '+tr('体長','Length')+' '+v.length+'m'})),
       onSelect:b=>{const st=$('#parkStatus');if(st)st.textContent=b.name+'：'+b.job;},
       onOpenBook:id=>{detail(id);}
     });
@@ -137,11 +145,19 @@ function tone(win=false){if(!save.sound)return;try{ctx??=new (window.AudioContex
    unlocked by a tap, and the app is in the foreground. Stopping pauses it,
    rewinds it and leaves it muted, so a late or refused play() promise can
    never leave sound running after the switch is turned off.                 */
-let bgmAudio=null,audioUnlocked=false;
+let bgmAudio=null,audioUnlocked=false,bgmFade=0;
+/* The track is mastered loud (about -13 dBFS RMS, peaks at 0 dBFS), so the old
+   16 % start level drowned the effects on a phone speaker. The default is now
+   the "small" step and the music eases in over 1.2 s instead of starting at
+   full level on the first tap. */
+const BGM_VOL={low:.055,mid:.10,high:.17};
+function bgmLevel(){return BGM_VOL[save.bgmVol]??BGM_VOL.low;}
 function bgmWanted(){return !!save.bgm&&audioUnlocked&&!document.hidden;}
-function bgmEl(){if(!bgmAudio){bgmAudio=new Audio('assets/audio/park-theme.mp3');bgmAudio.loop=true;bgmAudio.volume=.16;bgmAudio.preload='auto';bgmAudio.setAttribute('playsinline','');bgmAudio.setAttribute('aria-hidden','true');try{document.body.appendChild(bgmAudio);}catch{}}return bgmAudio;}
-function stopBgm(){if(!bgmAudio)return;try{bgmAudio.pause();bgmAudio.currentTime=0;}catch{}bgmAudio.muted=true;}
-function startBgm(){let a=bgmEl();a.muted=false;let p=a.play();if(p&&p.then)p.then(()=>{if(!bgmWanted())stopBgm();}).catch(()=>{});}
+function bgmEl(){if(!bgmAudio){bgmAudio=new Audio('assets/audio/park-theme.mp3');bgmAudio.loop=true;bgmAudio.volume=0;bgmAudio.preload='auto';bgmAudio.setAttribute('playsinline','');bgmAudio.setAttribute('aria-hidden','true');try{document.body.appendChild(bgmAudio);}catch{}}return bgmAudio;}
+function stopBgm(){clearInterval(bgmFade);if(!bgmAudio)return;try{bgmAudio.pause();bgmAudio.currentTime=0;bgmAudio.volume=0;}catch{}bgmAudio.muted=true;}
+function fadeBgm(to,ms){clearInterval(bgmFade);if(!bgmAudio)return;let a=bgmAudio,from=a.volume||0,t0=performance.now();
+bgmFade=setInterval(()=>{let k=Math.min(1,(performance.now()-t0)/ms);a.volume=from+(to-from)*k;if(k>=1)clearInterval(bgmFade);},40);}
+function startBgm(){let a=bgmEl();a.muted=false;let p=a.play();if(p&&p.then)p.then(()=>{if(!bgmWanted())stopBgm();else fadeBgm(bgmLevel(),1200);}).catch(()=>{});}
 function syncBgm(){if(bgmWanted())startBgm();else stopBgm();}
 function unlockAudio(){audioUnlocked=true;syncBgm();}
 /* the first tap unlocks audio; every later tap (re)starts the music, because iOS
@@ -210,14 +226,18 @@ b.classList.toggle('active',page===p);
 });
 if(page==='home'){let last=save.last&&animal(save.last.id);
 let v=last||DINOS[0];
-main.innerHTML=`<section class="panel hero"><small>T-MAKS · PENTO SERIES · ${tr('150種の恐竜・465盤面','150 species · 465 boards')}</small><h1>PENTO DINOS</h1><p>${tr('世界の恐竜と古生物を、組み立てよう。','Build the prehistoric world, piece by piece.')}</p>${v.pure?puzzleArt(v):art(v)}${last&&save.boards[v.id+'-'+save.last.l]?button(tr('続きから始める','Continue')+` · ${name(v)}`,`start('${v.id}',${save.last.l})`,'primary'):button(tr('パズルを始める','Start puzzle'),`go('play')`,'primary')}</section><section class="panel"><h2>${tr('発見の記録','Your discoveries')}</h2><strong>${DINOS.filter(count).length} / ${DINOS.length} ${tr('種類','species')}</strong><p>${total()} / ${BOARD_TOTAL} ${tr('盤面クリア','stages cleared')}</p><div class="progress"><span style="width:${total()/BOARD_TOTAL*100}%"></span></div></section><div class="grid">${[['🦴',tr('パズル','Puzzle'),'play'],['⬟',tr('純ペントミノ15面','15 pure pentomino puzzles'),'pure'],['📖',tr('恐竜図鑑','Dinosaur book'),'book'],['🏆',tr('コレクション','Collection'),'collection'],['🌋',tr('ダイナソーパーク','Dinosaur park'),'town'],['📅',tr('日替わり','Daily'),'daily'],['🏅',tr('実績','Achievements'),'achievements'],['↗',tr('シェア','Share'),'share'],['⚙️',tr('設定','Settings'),'settings']].map(([i,t,p])=>button(i+' '+t,p==='daily'?'daily()':p==='share'?'shareGame()':`go('${p}')`,p==='town'?'home-park-link':'')).join('')}</div>`;
+main.innerHTML=`<section class="panel hero"><small>T-MAKS · PENTO SERIES · ${tr('150種の恐竜・465盤面','150 species · 465 boards')}</small><h1>PENTO DINOS</h1><p>${tr('世界の恐竜と古生物を、組み立てよう。','Build the prehistoric world, piece by piece.')}</p>${v.pure?puzzleArt(v):photo(v)}${last&&save.boards[v.id+'-'+save.last.l]?button(tr('続きから始める','Continue')+` · ${name(v)}`,`start('${v.id}',${save.last.l})`,'primary'):button(tr('パズルを始める','Start puzzle'),`go('play')`,'primary')}</section><section class="panel"><h2>${tr('発見の記録','Your discoveries')}</h2><strong>${DINOS.filter(count).length} / ${DINOS.length} ${tr('種類','species')}</strong><p>${total()} / ${BOARD_TOTAL} ${tr('盤面クリア','stages cleared')}</p><div class="progress"><span style="width:${total()/BOARD_TOTAL*100}%"></span></div></section><div class="grid">${[['🦴',tr('パズル','Puzzle'),'play'],['⬟',tr('純ペントミノ15面','15 pure pentomino puzzles'),'pure'],['📖',tr('恐竜図鑑','Dinosaur book'),'book'],['🏆',tr('コレクション','Collection'),'collection'],['🌋',tr('ダイナソーパーク','Dinosaur park'),'town'],['📅',tr('日替わり','Daily'),'daily'],['🏅',tr('実績','Achievements'),'achievements'],['↗',tr('シェア','Share'),'share'],['⚙️',tr('設定','Settings'),'settings']].map(([i,t,p])=>button(i+' '+t,p==='daily'?'daily()':p==='share'?'shareGame()':`go('${p}')`,p==='town'?'home-park-link':'')).join('')}</div>`;
 }
 else if(page==='town'){renderPark();
 }
 else if(page==='achievements'){let badges=[[tr('最初の一歩','First puzzle'),total()>=1],[tr('5面クリア','Five stages'),total()>=5],[tr('図鑑カードを獲得','Card collector'),collectedTotal()>=1],[tr('10種をクリア','Ten species'),DINOS.filter(v=>count(v)).length>=10],[tr('1つの環境を制覇','One whole environment'),Object.keys(cats).some(c=>DINOS.filter(v=>v.category===c).every(v=>count(v)===3))],[tr('30面クリア','Thirty stages'),total()>=30]];
 main.innerHTML=`<section class="panel"><h1>${tr('実績・バッジ','Achievements and badges')}</h1><div class="badge-list">${badges.map(([label,won])=>`<div class="badge-card ${won?'won':''}"><b>${won?'★':'☆'}</b><span>${label}</span><small>${won?tr('達成','Unlocked'):tr('未達成','Locked')}</small></div>`).join('')}</div></section>`;
 }
-else if(['play','book','collection'].includes(page)){main.innerHTML=`<section class="panel"><h1>${page==='play'?tr('恐竜を選ぶ','Choose a dinosaur'):page==='book'?tr('恐竜図鑑','Dinosaur encyclopedia'):tr('コレクション','Collection')}</h1>${filters()}${cards(page)}${page==='play'?button(tr('純ペントミノ15面へ','15 pure pentomino puzzles'),'go("pure")','primary'):''}${page==='book'?button(tr('遊びかた','How to play'),"go('howto')"):''}</section>`;
+else if(['play','book','collection'].includes(page)){main.innerHTML=`<section class="panel"><h1>${page==='play'?tr('恐竜を選ぶ','Choose a dinosaur'):page==='book'?tr('恐竜図鑑','Dinosaur encyclopedia'):tr('コレクション','Collection')}</h1>${filters()}${cards(page)}${page==='play'?button(tr('純ペントミノ15面へ','15 pure pentomino puzzles'),'go("pure")','primary'):''}${page==='book'?button(tr('写真クレジット','Photo credits'),"go('photos')")+button(tr('遊びかた','How to play'),"go('howto')"):''}</section>`;
+}
+else if(page==='photos'){let rows=DINOS.map(v=>{let c=credit(v);
+return `<li><a href="${c?c.source:'#'}" target="_blank" rel="noopener"><strong>${name(v)}</strong><span>${c?c.author+' · '+c.license:'—'}</span></a></li>`;}).join('');
+main.innerHTML=`<section class="panel"><h1>${tr('写真クレジット','Photo credits')}</h1><p class="note">${tr('図鑑の150種は、Wikimedia Commonsの実写写真（骨格標本・化石・博物館の復元展示）です。撮影者とライセンスは下のとおりで、CC0・パブリックドメイン・CC BY（一部CC BY-SA）のみを使っています。','All 150 book entries are real photographs of skeletons, fossils and museum mounts from Wikimedia Commons. Photographers and licences are listed below; only CC0, public domain, CC BY and a few CC BY-SA files are used.')}</p><ul class="credit-list">${rows}</ul></section>`;
 }
 else if(page==='howto'){main.innerHTML=`<section class="panel"><h1>${tr('遊びかた','How to play')}</h1><p>${tr('恐竜のシルエットを、ピースで埋めていきます。1面のピースは最大15個。EASY 3〜5、NORMAL 6〜10、HARD 11〜15個です。','Fill the dinosaur silhouette with pieces. A board uses at most fifteen: EASY 3-5, NORMAL 6-10, HARD 11-15.')}</p><ul class="nat-facts"><li>${tr('ピースはドラッグでも、タップして置くのでもかまいません。','Drag a piece, or tap a piece and then a cell.')}</li><li>${tr('回転・左右反転・上下反転ができます。','Pieces can be rotated and flipped.')}</li><li>${tr('正しい形と位置に置くと、盤面に色がつきます。','A piece reveals colour only when both shape and position are right.')}</li><li>${tr('HARDをクリアすると、図鑑カードとパークへの登場が解放されます。','Clear HARD to unlock the card and the park home.')}</li></ul><p class="note">${tr('すべて無料で、最初から遊べます。','Everything is free from the start.')}</p></section>`;
 }
@@ -228,14 +248,14 @@ return `<button class="difficulty-card tier-${tier}" onclick="start('${chosen.id
 }).join('')}</div><p class="note">${tr('HARDをクリアすると、その恐竜のカードがコレクションに加わり、パークに登場します。','Clear HARD to add that dinosaur’s card to the collection and bring it into the park.')}</p></section>`;
 }
 else if(page==='detail'){let v=chosen;
-main.innerHTML=`<section class="panel detail"><span class="badge">${cat(v.category)}</span><h1>${name(v)}</h1><button class="photo-button" onclick="zoomArt()" aria-label="${tr('図鑑アートを拡大','Enlarge the art')}">${art(v)}</button><p>${tr(v.descJa,v.descEn)}</p><div class="dino-facts"><div><small>${tr('体長','Length')}</small><strong>${v.length} m</strong></div><div><small>${tr('体重','Weight')}</small><strong>${v.weight>=1000?(v.weight/1000).toFixed(1)+' t':v.weight+' kg'}</strong></div><div><small>${tr('時代','Period')}</small><strong>${tr(v.periodJa,v.periodEn)}</strong></div><div><small>${tr('食性','Diet')}</small><strong>${tr(v.dietJa,v.dietEn)}</strong></div><div class="wide"><small>${tr('生息地','Habitat')}</small><strong>${tr(v.habitatJa,v.habitatEn)}</strong></div></div><p>${tr('パズル達成','Puzzles completed')} ${count(v)}/3</p><p class="note">${tr('イラストはすべてこのアプリのために描いたオリジナルです。','Every illustration was drawn for this app.')}</p>${button(save.favorites[v.id]?'★ '+tr('お気に入り','Favorite'):'☆ '+tr('お気に入りに追加','Add favorite'),'favorite()')} ${button(tr('この恐竜で遊ぶ','Play this dinosaur'),`choose('${v.id}')`,'primary')}</section>`;
+main.innerHTML=`<section class="panel detail"><span class="badge">${cat(v.category)}</span><h1>${name(v)}</h1><button class="photo-button" onclick="zoomArt()" aria-label="${tr('写真を拡大','Enlarge the photo')}">${photo(v)}</button><p>${tr(v.descJa,v.descEn)}</p><div class="dino-facts"><div><small>${tr('体長','Length')}</small><strong>${v.length} m</strong></div><div><small>${tr('体重','Weight')}</small><strong>${v.weight>=1000?(v.weight/1000).toFixed(1)+' t':v.weight+' kg'}</strong></div><div><small>${tr('時代','Period')}</small><strong>${tr(v.periodJa,v.periodEn)}</strong></div><div><small>${tr('食性','Diet')}</small><strong>${tr(v.dietJa,v.dietEn)}</strong></div><div class="wide"><small>${tr('生息地','Habitat')}</small><strong>${tr(v.habitatJa,v.habitatEn)}</strong></div></div><p>${tr('パズル達成','Puzzles completed')} ${count(v)}/3</p>${creditLine(v)}<p class="note">${tr('写真の出典・撮影者・ライセンスは「写真クレジット」に一覧しています。','Photo sources, photographers and licences are listed under Photo credits.')}</p>${button(save.favorites[v.id]?'★ '+tr('お気に入り','Favorite'):'☆ '+tr('お気に入りに追加','Add favorite'),'favorite()')} ${button(tr('この恐竜で遊ぶ','Play this dinosaur'),`choose('${v.id}')`,'primary')}</section>`;
 }
-else if(page==='settings'){main.innerHTML=`<section class="panel"><h1>${tr('設定','Settings')}</h1><p class="setting-row"><span>${tr('言語','Language')}</span> <select onchange="option('lang',this.value)">${LANGUAGE_KEYS.map((c,i)=>`<option value="${c}" ${save.lang===c?'selected':''}>${LANGUAGE_NAMES[i]}</option>`).join('')}</select></p><p class="setting-row"><span>${tr('文字サイズ','Text size')}</span> <select onchange="option('size',this.value)">${['normal','large','xlarge'].map((s,i)=>`<option value="${s}" ${save.size===s?'selected':''}>${tr(['標準','大','特大'][i],['Normal','Large','Extra large'][i])}</option>`).join('')}</select></p><p><label><input type="checkbox" ${save.hints?'checked':''} onchange="option('hints',this.checked)"> ${tr('ヒントを使う（正解位置のみ・無制限）','Hints (position only, unlimited)')}</label></p><p><label><input type="checkbox" ${save.sound?'checked':''} onchange="option('sound',this.checked)"> ${tr('効果音','Sound effects')}</label></p><p><label><input type="checkbox" ${save.bgm?'checked':''} onchange="option('bgm',this.checked)"> ${tr('BGM（画面を操作すると再生）','BGM (starts after a tap)')}</label></p><p><label><input type="checkbox" ${save.vibration?'checked':''} onchange="option('vibration',this.checked)"> ${tr('振動（対応端末のみ）','Vibration (supported devices)')}</label></p><p><label><input type="checkbox" ${save.reduceMotion?'checked':''} onchange="option('reduceMotion',this.checked)"> ${tr('アニメーションを軽減','Reduce animation')}</label></p></section><section class="panel"><h2>${tr('プラン','Your plan')}</h2><p class="pro-owned">✓ ${tr('完全無料・全465盤面が遊べます。','Completely free — all 465 boards are open.')}</p><p class="note">${tr('アプリ内課金はありません。進行状況はこの端末に保存されます。','No in-app purchases. Your progress is saved on this device.')}</p></section><section class="panel settings-about"><h2>${tr('このアプリについて','About')}</h2><p>${tr('バージョン '+PENTO_CONFIG.version,'Version '+PENTO_CONFIG.version)} · ${tr('150種の恐竜・465盤面','150 species · 465 boards')}</p><p>${tr('オフラインで遊べます。進行状況はこの端末に保存されます。','Offline play. Your progress is saved on this device.')}</p><p>${tr('料金はかかりません。イラストはすべてオリジナルです。','No charge. Every illustration is original.')}</p><p><a href="privacy.html" target="_blank" rel="noopener">${tr('プライバシーポリシー','Privacy policy')}</a></p></section>`;
+else if(page==='settings'){main.innerHTML=`<section class="panel"><h1>${tr('設定','Settings')}</h1><p class="setting-row"><span>${tr('言語','Language')}</span> <select onchange="option('lang',this.value)">${LANGUAGE_KEYS.map((c,i)=>`<option value="${c}" ${save.lang===c?'selected':''}>${LANGUAGE_NAMES[i]}</option>`).join('')}</select></p><p class="setting-row"><span>${tr('文字サイズ','Text size')}</span> <select onchange="option('size',this.value)">${['normal','large','xlarge'].map((s,i)=>`<option value="${s}" ${save.size===s?'selected':''}>${tr(['標準','大','特大'][i],['Normal','Large','Extra large'][i])}</option>`).join('')}</select></p><p><label><input type="checkbox" ${save.hints?'checked':''} onchange="option('hints',this.checked)"> ${tr('ヒントを使う（正解位置のみ・無制限）','Hints (position only, unlimited)')}</label></p><p><label><input type="checkbox" ${save.sound?'checked':''} onchange="option('sound',this.checked)"> ${tr('効果音','Sound effects')}</label></p><p><label><input type="checkbox" ${save.bgm?'checked':''} onchange="option('bgm',this.checked)"> ${tr('BGM（画面を操作すると再生）','BGM (starts after a tap)')}</label></p><p class="setting-row"><span>${tr('BGMの音量','BGM volume')}</span> <select onchange="option('bgmVol',this.value)">${[['low',tr('小','Low')],['mid',tr('中','Medium')],['high',tr('大','High')]].map(([v,t])=>`<option value="${v}" ${save.bgmVol===v?'selected':''}>${t}</option>`).join('')}</select></p><p><label><input type="checkbox" ${save.vibration?'checked':''} onchange="option('vibration',this.checked)"> ${tr('振動（対応端末のみ）','Vibration (supported devices)')}</label></p><p><label><input type="checkbox" ${save.reduceMotion?'checked':''} onchange="option('reduceMotion',this.checked)"> ${tr('アニメーションを軽減','Reduce animation')}</label></p></section><section class="panel"><h2>${tr('プラン','Your plan')}</h2><p class="pro-owned">✓ ${tr('完全無料・全465盤面が遊べます。','Completely free — all 465 boards are open.')}</p><p class="note">${tr('アプリ内課金はありません。進行状況はこの端末に保存されます。','No in-app purchases. Your progress is saved on this device.')}</p></section><section class="panel settings-about"><h2>${tr('このアプリについて','About')}</h2><p>${tr('バージョン '+PENTO_CONFIG.version,'Version '+PENTO_CONFIG.version)} · ${tr('150種の恐竜・465盤面','150 species · 465 boards')}</p><p>${tr('オフラインで遊べます。進行状況はこの端末に保存されます。','Offline play. Your progress is saved on this device.')}</p><p>${tr('料金はかかりません。図鑑の写真は「写真クレジット」に、キャラクターの絵はオリジナルと記載しています。','No charge. Photographs are credited under Photo credits; the character art is original.')}</p><p><a href="privacy.html" target="_blank" rel="noopener">${tr('プライバシーポリシー','Privacy policy')}</a></p></section>`;
 }
 else if(page==='game')renderGame();
 else if(page==='win'){let v=game.s.v;
 if(v.pure){main.innerHTML=`<section class="panel hero detail"><h1>🎉 ${tr('完成！','Completed!')}</h1>${puzzleArt(v)}<h2>${name(v)}</h2><p>${tr('12種類を各1個ずつ使用した60マスの盤面です。','A 60-cell board using each of the 12 pieces once.')}</p>${button(tr('純ペントミノ一覧','Pure pentomino list'),"go('pure')")} ${button(tr('次の問題','Next puzzle'),PURE_STAGES.indexOf(v)<14?`start('${PURE_STAGES[PURE_STAGES.indexOf(v)+1].id}',0)`:`go('pure')`,'primary')}</section>`;
-}else main.innerHTML=`<section class="panel hero detail"><h1>🎉 ${tr('完成！','Completed!')}</h1>${collected(v)?art(v):puzzleArt(v,game.s.l)}<h2>${name(v)} · ${levels[game.s.l]}</h2>${game.newCard?`<p class="reward">🎉 ${tr('図鑑カード ゲット！コレクションに追加しました。','Dinosaur card unlocked! Added to your collection.')}</p>${button(tr('コレクションを見る','View collection'),"go('collection')")}`:!collected(v)?`<p>${tr('HARDをクリアすると図鑑カードを獲得できます。','Complete HARD to unlock the dinosaur card.')}</p>`:''}<p>${tr(v.descJa,v.descEn)}</p>${button(tr('図鑑で見る','View in book'),`detail('${v.id}')`)} ${button(tr('次の難易度','Next difficulty'),game.s.l<levels.length-1?`start('${v.id}',${game.s.l+1})`:`go('play')`,'primary')}</section>`;
+}else main.innerHTML=`<section class="panel hero detail"><h1>🎉 ${tr('完成！','Completed!')}</h1>${collected(v)?cut(v):puzzleArt(v,game.s.l)}<h2>${name(v)} · ${levels[game.s.l]}</h2>${game.newCard?`<p class="reward">🎉 ${tr('図鑑カード ゲット！コレクションに追加しました。','Dinosaur card unlocked! Added to your collection.')}</p>${button(tr('コレクションを見る','View collection'),"go('collection')")}`:!collected(v)?`<p>${tr('HARDをクリアすると図鑑カードを獲得できます。','Complete HARD to unlock the dinosaur card.')}</p>`:''}<p>${tr(v.descJa,v.descEn)}</p>${button(tr('図鑑で見る','View in book'),`detail('${v.id}')`)} ${button(tr('次の難易度','Next difficulty'),game.s.l<levels.length-1?`start('${v.id}',${game.s.l+1})`:`go('play')`,'primary')}</section>`;
 }
 if(page!=='home'&&page!=='game')main.insertAdjacentHTML('beforeend',button(tr('← 戻る','← Back'),'back()'));
 }
@@ -243,6 +263,7 @@ function option(k,v){save[k]=v;
 if(k==='hints'){if(game){game.hint=null;game.hintRot=false;}}if(k==='lang'&&typeof LANGUAGE_TAGS!=='undefined')document.documentElement.lang=LANGUAGE_TAGS[LANGUAGE_KEYS.indexOf(save.lang)]||save.lang;
 persist();
 if(k==='bgm')syncBgm();
+if(k==='bgmVol'){if(bgmWanted())fadeBgm(bgmLevel(),400);}
 if(k==='lang'||k==='size'||k==='hints'||k==='reduceMotion')render();
 }
 function daily(){let day=Math.floor(Date.now()/86400000);

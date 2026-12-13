@@ -9,7 +9,7 @@ const fs = require('node:fs'), vm = require('node:vm'), path = require('node:pat
 
 const root = __dirname;
 const context = vm.createContext({ console, window: {}, module });
-for (const file of ['config.js', 'data.js', 'engine.js', 'pure.js', 'locales.js', 'progression.js', 'park-data.js']) {
+for (const file of ['config.js', 'data.js', 'engine.js', 'pure.js', 'locales.js', 'progression.js', 'photo-credits.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
 }
 
@@ -126,40 +126,67 @@ expect('12 languages', lang.langs === 12);
 expect('every asked key exists', lang.missing.length === 0, lang.missing.join(', '));
 expect('every language translated', lang.shortCount === 0, lang.short.join(', '));
 
-/* ---------- 5. original art and the park, on disk ---------- */
-let cards = 0, cutouts = 0, missingArt = [];
+/* ---------- 5. photographs, cut-outs and the 3D park, on disk ---------- */
+let photos = 0, cutouts = 0, missingArt = [];
+const credits = vm.runInContext('PHOTO_CREDITS', context);
+const allowed = /^(CC0|Public domain|CC BY \d\.\d( |$))/;
 for (const s of species) {
-  if (fs.existsSync(path.join(root, 'assets/dinos', s.id + '.webp'))) cards++;
-  else missingArt.push('card:' + s.id);
+  const photoPath = path.join(root, 'assets/photos', s.id + '.webp');
+  if (fs.existsSync(photoPath)) photos++; else missingArt.push('photo:' + s.id);
   if (fs.existsSync(path.join(root, 'assets/cutouts', s.id + '.webp'))) cutouts++;
   else missingArt.push('cutout:' + s.id);
+  const c = credits[s.id];
+  expect('credit for ' + s.id, !!c, 'missing');
+  if (c) {
+    expect('licence allowed ' + s.id, !/\bNC\b|\bND\b/.test(c.license) && /^(CC0|Public domain|CC BY)/.test(c.license), c.license);
+    expect('photographer ' + s.id, typeof c.author === 'string' && c.author.length > 1);
+    expect('source url ' + s.id, /^https:\/\/(commons\.wikimedia\.org|www\.inaturalist\.org)\//.test(c.source || ''));
+    expect('sha256 ' + s.id, /^[0-9a-f]{64}$/.test(c.sha256 || ''));
+    if (fs.existsSync(photoPath)) {
+      const digest = require('node:crypto').createHash('sha256').update(fs.readFileSync(photoPath)).digest('hex');
+      expect('sha256 matches the file ' + s.id, digest === c.sha256);
+      expect('photo is a webp ' + s.id, fs.readFileSync(photoPath).slice(8, 12).toString() === 'WEBP');
+    }
+  }
 }
-expect('150 encyclopedia cards', cards === 150, `${cards}`);
+expect('150 encyclopedia photographs', photos === 150, `${photos}`);
 expect('150 park cut-outs', cutouts === 150, `${cutouts}`);
-expect('no missing art', missingArt.length === 0, missingArt.slice(0, 5).join(','));
-const park = vm.runInContext('DINO_PARK', context);
-expect('park map size', park.w >= 2000 && park.h >= 1150, `${park.w}x${park.h}`);
-expect('seven park environments', park.zones.length === 7);
-expect('park spot for every animal', Object.keys(park.spots).length === 150);
-for (const s of species) {
-  const spot = park.spots[s.id];
-  const zone = park.zones.find(z => z.key === ({ '海': 'sea', '水辺': 'wetland', '森': 'forest', '草原': 'plains', '砂漠': 'desert', '火山': 'volcano', '夜': 'night' })[s.cat]);
-  expect('spot inside its environment ' + s.id, !!spot && !!zone &&
-    spot[0] >= zone.x - 40 && spot[0] <= zone.x + zone.w + 40 &&
-    spot[1] >= zone.y - 40 && spot[1] <= zone.y + zone.h + 40, spot ? spot.join(',') : 'missing');
+expect('no missing media', missingArt.length === 0, missingArt.slice(0, 5).join(','));
+const creditCount = Object.keys(credits).length;
+expect('150 photo credits', creditCount === 150, `${creditCount}`);
+const licences = {};
+for (const c of Object.values(credits)) licences[c.license] = (licences[c.license] || 0) + 1;
+expect('mostly plain licences', (Object.entries(licences).filter(([k]) => k.startsWith('CC BY-SA')).reduce((n, [, v]) => n + v, 0)) <= 20,
+  JSON.stringify(licences));
+const credJs = fs.readFileSync(path.join(root, 'photo-credits.js'), 'utf8');
+expect('photo-credits.js is generated', credJs.includes('window.PHOTO_CREDITS'));
+
+const park3dSrc = fs.readFileSync(path.join(root, 'park3d.js'), 'utf8');
+const zoneKeys = [...park3dSrc.matchAll(/key: '([a-z]+)'/g)].map(m => m[1]);
+for (const k of ['sea', 'wetland', 'forest', 'plains', 'desert', 'volcano', 'night']) {
+  expect('3D park zone ' + k, zoneKeys.includes(k));
 }
-expect('park map file', fs.existsSync(path.join(root, 'assets/park/dino-park.webp')));
-expect('park minimap file', fs.existsSync(path.join(root, 'assets/park/dino-park-mini.webp')));
+expect('3D park has the volcano lava', /lavaLight/.test(park3dSrc) && /crater/.test(park3dSrc));
+expect('3D park is Three.js', /THREE/.test(park3dSrc) && fs.existsSync(path.join(root, 'assets/vendor/three.min.js')));
+expect('3D park exports DinoPark', /window\.DinoPark\s*=\s*\{/.test(park3dSrc));
+expect('3D park stands up the cut-outs', /CUTOUT_DATA/.test(park3dSrc));
 
 /* ---------- 6. shipped pages and the service worker ---------- */
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-for (const f of ['config.js', 'data.js', 'engine.js', 'pure.js', 'locales.js', 'progression.js', 'park-data.js', 'park2d.js', 'app.js']) {
+for (const f of ['config.js', 'data.js', 'engine.js', 'pure.js', 'locales.js', 'progression.js',
+  'photo-credits.js', 'park3d.js', 'assets/vendor/three.min.js', 'app.js']) {
   expect('index loads ' + f, html.includes(f));
 }
+expect('no 2D park left in the page', !html.includes('park2d.js') && !html.includes('park-data.js'));
+expect('book shows the photograph', /mode==='collection'\?cut\(v/.test(app) && /:photo\(v\)/.test(app));
+expect('collection uses the 2D cut-out', /class="dino-cut/.test(app));
+expect('credits page', /page==='photos'/.test(app));
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-for (const f of ['app.js', 'park-data.js', 'assets/park/dino-park.webp', 'assets/audio/park-theme.mp3']) {
+for (const f of ['app.js', 'park3d.js', 'photo-credits.js', 'assets/vendor/three.min.js', 'assets/audio/park-theme.mp3']) {
   expect('sw caches ' + f, sw.includes(f));
 }
+expect('BGM starts quiet', /BGM_VOL=\{low:\.0[0-9]/.test(app) && !/volume=\.16/.test(app), 'default BGM volume is still high');
+expect('BGM fades in', /fadeBgm\(bgmLevel\(\),1200\)/.test(app));
 expect('bgm file', fs.existsSync(path.join(root, 'assets/audio/park-theme.mp3')));
 expect('privacy page', fs.readFileSync(path.join(root, 'privacy.html'), 'utf8').includes('PENTO DINOS'));
 expect('manifest', fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8').includes('PENTO DINOS'));
@@ -181,4 +208,5 @@ console.log('  boards: ' + boardReport.total + ' (450 animal + 15 pure)');
 console.log('  cells per board: ' + Math.min(...perLevel.map(r => r[1])) + '–' + Math.max(...perLevel.map(r => r[1])));
 console.log('  pieces per board: ' + Math.min(...perLevel.map(r => r[2])) + '–' + Math.max(...perLevel.map(r => r[2])));
 console.log('  environments: ' + Object.entries(byEnv).map(([k, v]) => k + ' ' + v).join(' · '));
-console.log('  art: ' + cards + ' cards, ' + cutouts + ' cut-outs, park ' + park.w + 'x' + park.h);
+console.log('  media: ' + photos + ' photographs, ' + cutouts + ' cut-outs, 3D park with ' + zoneKeys.length + ' habitats');
+console.log('  licences: ' + Object.entries(licences).map(([k, v]) => k + ' ' + v).join(' · '));
